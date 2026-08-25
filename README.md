@@ -1,3 +1,5 @@
+<img src="assets/chartstruck_logo_mark.png" alt="Chartstruck" width="240">
+
 # Data Cache CSV Exporter for Chartstruck
 
 Converts a pickled OHLCV price cache into per-ticker CSV files, with a manifest that records where each file came from and hashes what was written.
