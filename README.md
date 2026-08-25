@@ -8,6 +8,43 @@ Converts a pickled OHLCV price cache into per-ticker CSV files, with a manifest 
 
 Small tool. tkinter GUI, CLI, no dependencies beyond the standard library.
 
+<p align="center">
+  <img src="assets/gui_screenshot.png" alt="The exporter GUI" width="700">
+</p>
+
+---
+
+## Usage
+
+**GUI**
+
+```
+python gui.py
+```
+
+On first launch it lists whatever `.pkl` files it finds under the source
+folder shown, defaulting to the bundled `sample_cache/` (see "Sample data"
+below) so there's something to look at immediately. Browse next to the
+source folder points it at your own cache instead -- picking a folder
+refreshes the list right away. Pick a cache file, pick an output folder,
+hit Convert. "Show in Explorer" next to either folder opens it in the OS
+file browser; it doesn't change the folder, only reveals it.
+
+**CLI**
+
+```
+python cli.py --cache-dir path/to/cache --out csv_export/
+python cli.py --cache-dir path/to/cache --out csv_export/ --tickers AAPL,MSFT,NVDA
+```
+
+`--tickers` is optional; the default is everything in the file.
+
+`--cache-dir` takes either a path straight to one cache file, or a directory
+that holds exactly one. If the directory holds more than one snapshot, that's
+an error, not a guess at which is newest — name the file you mean.
+
+Both are thin wrappers over the same `export_cache_to_csv()` in `exporter.py`. The GUI is not a second implementation.
+
 ---
 
 ## Why the manifest exists
@@ -58,39 +95,6 @@ The lesson, generally: **row indices are not identifiers.** They are positions i
 | `schema_version` | which version of this table's layout produced the row |
 | `status` | `ok` or `error` |
 | `error_message` | the exception, if `status` is `error` — blank otherwise |
-
----
-
-## Usage
-
-**GUI**
-
-```
-python gui.py
-```
-
-On first launch it lists whatever `.pkl` files it finds under the source
-folder shown, defaulting to the bundled `sample_cache/` (see "Sample data"
-below) so there's something to look at immediately. Browse next to the
-source folder points it at your own cache instead -- picking a folder
-refreshes the list right away. Pick a cache file, pick an output folder,
-hit Convert. "Show in Explorer" next to either folder opens it in the OS
-file browser; it doesn't change the folder, only reveals it.
-
-**CLI**
-
-```
-python cli.py --cache-dir path/to/cache --out csv_export/
-python cli.py --cache-dir path/to/cache --out csv_export/ --tickers AAPL,MSFT,NVDA
-```
-
-`--tickers` is optional; the default is everything in the file.
-
-`--cache-dir` takes either a path straight to one cache file, or a directory
-that holds exactly one. If the directory holds more than one snapshot, that's
-an error, not a guess at which is newest — name the file you mean.
-
-Both are thin wrappers over the same `export_cache_to_csv()` in `exporter.py`. The GUI is not a second implementation.
 
 ---
 
