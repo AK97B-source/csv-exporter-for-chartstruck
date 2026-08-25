@@ -35,16 +35,23 @@ else:
         write_manifest, write_manifest_readme,
     )
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_CACHE_ROOT = os.path.join(PROJECT_ROOT, 'stock_screener_cache')
-DEFAULT_OUT_DIR = os.path.join(PROJECT_ROOT, 'csv_export')
-
-# Resolved relative to THIS FILE, not the working directory or CWD --
-# this directory is meant to be cloned standalone under any name, and a
-# path built from the working directory would break the moment that
-# happens. Same reasoning behind the sibling-import fix above.
-LOGO_PATH = Path(__file__).resolve().parent / 'assets' / 'chartstruck_logo_mark.png'
+# Every default below is resolved relative to THIS FILE's own directory,
+# never by walking up a fixed number of parent levels. This tool makes no
+# assumption about living inside a larger project -- it is standalone, and
+# a path built from "N levels up from here" breaks the moment the number
+# of levels between this file and wherever it's cloned changes, which is
+# exactly what happened when this directory was extracted from its
+# original parent project: the old arithmetic pointed at a directory that
+# never existed in a plain clone.
+MODULE_DIR = Path(__file__).resolve().parent
+LOGO_PATH = MODULE_DIR / 'assets' / 'chartstruck_logo_mark.png'
 LOGO_TARGET_HEIGHT = 100  # px, header logo height target
+
+# Bundled fixture, committed with the repo (see tools/make_sample.py) so a
+# fresh clone has something to show immediately instead of an empty list.
+# Not real market data -- three fictional tickers, synthetic prices.
+DEFAULT_SAMPLE_CACHE = str(MODULE_DIR / 'sample_cache')
+DEFAULT_OUT_DIR = str(MODULE_DIR / 'csv_export')
 
 
 def _load_logo():
@@ -96,9 +103,11 @@ class CacheCsvExportApp:
     def __init__(self, master):
         self.master = master
         master.title("Data Cache CSV Exporter for Chartstruck!")
-        master.geometry("900x680")
+        master.geometry("900x715")
 
         self.cache_files = []  # list of probe_cache_file() dicts, index-aligned with tree rows
+        self.source_dir_var = tk.StringVar(master, value=DEFAULT_SAMPLE_CACHE)
+        self.source_note_var = tk.StringVar(master, value="")
         self.out_dir_var = tk.StringVar(master, value=DEFAULT_OUT_DIR)
         self.tickers_var = tk.StringVar(master, value="")
         self.status_var = tk.StringVar(master, value="Ready.")
@@ -146,13 +155,12 @@ class CacheCsvExportApp:
             font=('Arial', 8), fg='#666666')
         attribution.pack(pady=(0, 2))
 
-        sub = tk.Label(self.master,
-                        text=f"Source: {DEFAULT_CACHE_ROOT}",
-                        font=('Arial', 9))
-        sub.pack(pady=(0, 6))
+        self.source_note_label = tk.Label(self.master, textvariable=self.source_note_var,
+                                           font=('Arial', 8, 'italic'), fg='#b06000')
+        self.source_note_label.pack(pady=(0, 4))
 
         # --- Picker frame ---
-        picker_frame = ttk.LabelFrame(self.master, text="Cache files found under stock_screener_cache/")
+        picker_frame = ttk.LabelFrame(self.master, text="Cache files found in the source folder")
         picker_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
         columns = ('category', 'filename', 'tickers', 'rows', 'status')
@@ -177,26 +185,37 @@ class CacheCsvExportApp:
         picker_buttons = tk.Frame(picker_frame)
         picker_buttons.pack(side=tk.LEFT, fill=tk.Y, padx=8, pady=5)
         ttk.Button(picker_buttons, text="Refresh", command=self.refresh_cache_list).pack(fill=tk.X, pady=2)
-        ttk.Button(picker_buttons, text="Open source dir",
-                   command=lambda: _open_in_file_browser(DEFAULT_CACHE_ROOT)).pack(fill=tk.X, pady=2)
 
         # --- Options frame ---
         options_frame = ttk.LabelFrame(self.master, text="Export options")
         options_frame.pack(fill=tk.X, padx=10, pady=5)
 
-        tk.Label(options_frame, text="Tickers (comma-separated, blank = all):",
+        # Source folder -- Browse is the only way a user can point this tool
+        # at their own cache at all; there is no other control for it.
+        # Selecting a new folder refreshes the picker table immediately
+        # (see _browse_source_dir).
+        tk.Label(options_frame, text="Source folder:",
                  font=('Arial', 9)).grid(row=0, column=0, sticky=tk.W, padx=5, pady=4)
-        ttk.Entry(options_frame, textvariable=self.tickers_var, width=60).grid(
+        ttk.Entry(options_frame, textvariable=self.source_dir_var, width=60).grid(
             row=0, column=1, sticky=tk.W, padx=5, pady=4)
+        ttk.Button(options_frame, text="Browse...", command=self._browse_source_dir).grid(
+            row=0, column=2, sticky=tk.W, padx=5, pady=4)
+        ttk.Button(options_frame, text="Show in Explorer",
+                   command=self._open_source_dir).grid(row=0, column=3, sticky=tk.W, padx=5, pady=4)
+
+        tk.Label(options_frame, text="Tickers (comma-separated, blank = all):",
+                 font=('Arial', 9)).grid(row=1, column=0, sticky=tk.W, padx=5, pady=4)
+        ttk.Entry(options_frame, textvariable=self.tickers_var, width=60).grid(
+            row=1, column=1, sticky=tk.W, padx=5, pady=4)
 
         tk.Label(options_frame, text="Output folder:",
-                 font=('Arial', 9)).grid(row=1, column=0, sticky=tk.W, padx=5, pady=4)
+                 font=('Arial', 9)).grid(row=2, column=0, sticky=tk.W, padx=5, pady=4)
         out_entry = ttk.Entry(options_frame, textvariable=self.out_dir_var, width=60)
-        out_entry.grid(row=1, column=1, sticky=tk.W, padx=5, pady=4)
+        out_entry.grid(row=2, column=1, sticky=tk.W, padx=5, pady=4)
         ttk.Button(options_frame, text="Browse...", command=self._browse_out_dir).grid(
-            row=1, column=2, sticky=tk.W, padx=5, pady=4)
-        ttk.Button(options_frame, text="Open output folder",
-                   command=self._open_out_dir).grid(row=1, column=3, sticky=tk.W, padx=5, pady=4)
+            row=2, column=2, sticky=tk.W, padx=5, pady=4)
+        ttk.Button(options_frame, text="Show in Explorer",
+                   command=self._open_out_dir).grid(row=2, column=3, sticky=tk.W, padx=5, pady=4)
 
         # --- Action row ---
         action_frame = tk.Frame(self.master)
@@ -219,18 +238,21 @@ class CacheCsvExportApp:
     # Cache picker
     # ------------------------------------------------------------------
     def refresh_cache_list(self):
+        source_dir = self.source_dir_var.get().strip() or DEFAULT_SAMPLE_CACHE
+        self._update_source_note(source_dir)
+
         for item in self.tree.get_children():
             self.tree.delete(item)
         self.cache_files = []
 
-        if not os.path.isdir(DEFAULT_CACHE_ROOT):
-            self._log(f"No cache directory found at {DEFAULT_CACHE_ROOT}")
+        if not os.path.isdir(source_dir):
+            self._log(f"No cache directory found at {source_dir}")
             return
 
         self.master.config(cursor="watch")
         self.master.update_idletasks()
         try:
-            paths = find_cache_files(DEFAULT_CACHE_ROOT)
+            paths = find_cache_files(source_dir)
             for path in paths:
                 info = probe_cache_file(path)
                 self.cache_files.append(info)
@@ -242,7 +264,19 @@ class CacheCsvExportApp:
         finally:
             self.master.config(cursor="")
 
-        self._log(f"Found {len(self.cache_files)} cache file(s) under {DEFAULT_CACHE_ROOT}")
+        self._log(f"Found {len(self.cache_files)} cache file(s) under {source_dir}")
+
+    def _update_source_note(self, source_dir):
+        """Make it obvious the bundled fixture is fixture data, not the
+        user's own cache -- cleared the moment they point elsewhere."""
+        try:
+            is_sample = os.path.normcase(os.path.abspath(source_dir)) == \
+                        os.path.normcase(os.path.abspath(DEFAULT_SAMPLE_CACHE))
+        except Exception:
+            is_sample = False
+        self.source_note_var.set(
+            "Showing bundled SAMPLE data (fictional tickers) -- Browse to use your own cache."
+            if is_sample else "")
 
     def _selected_cache_infos(self):
         selected_ids = self.tree.selection()
@@ -254,8 +288,25 @@ class CacheCsvExportApp:
     # ------------------------------------------------------------------
     # Options
     # ------------------------------------------------------------------
+    def _browse_source_dir(self):
+        """The only way to point this tool at a real cache -- selecting a
+        folder here refreshes the picker table immediately, same call the
+        Refresh button makes."""
+        chosen = filedialog.askdirectory(initialdir=self.source_dir_var.get() or str(MODULE_DIR),
+                                          title="Select source folder")
+        if chosen:
+            self.source_dir_var.set(chosen)
+            self.refresh_cache_list()
+
+    def _open_source_dir(self):
+        source_dir = self.source_dir_var.get().strip() or DEFAULT_SAMPLE_CACHE
+        if not os.path.isdir(source_dir):
+            messagebox.showerror("Folder Not Found", f"No such folder:\n{source_dir}")
+            return
+        _open_in_file_browser(source_dir)
+
     def _browse_out_dir(self):
-        chosen = filedialog.askdirectory(initialdir=self.out_dir_var.get() or PROJECT_ROOT,
+        chosen = filedialog.askdirectory(initialdir=self.out_dir_var.get() or str(MODULE_DIR),
                                           title="Select output folder")
         if chosen:
             self.out_dir_var.set(chosen)

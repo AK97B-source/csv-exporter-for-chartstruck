@@ -101,11 +101,16 @@ def cache_category_for(pickle_path):
 
 
 def find_cache_files(cache_root):
-    """All *.pkl files found anywhere under cache_root (one level of
-    category subdirectories, matching stock_screener_cache/'s layout).
-    Returns a list of absolute paths, sorted."""
-    pattern = os.path.join(os.path.abspath(cache_root), '*', '*.pkl')
-    return sorted(glob.glob(pattern))
+    """All *.pkl files found under cache_root: either directly inside it,
+    or one level down in category subdirectories (matching a layout like
+    stock_screener_cache/<category>/<file>.pkl). Both are supported so a
+    single flat directory of pickles works the same as a multi-category
+    root -- callers should not have to know which shape they're pointed
+    at. Returns a list of absolute paths, sorted."""
+    root = os.path.abspath(cache_root)
+    flat = glob.glob(os.path.join(root, '*.pkl'))
+    nested = glob.glob(os.path.join(root, '*', '*.pkl'))
+    return sorted(flat + nested)
 
 
 def probe_cache_file(pickle_path):
