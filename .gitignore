@@ -2,3 +2,10 @@ __pycache__/
 *.pyc
 csv_export/
 test_out/
+
+# sample_cache/ ships one committed .pkl fixture and must keep shipping it --
+# no blanket sample_cache/ ignore. These two rules only cover generated
+# export output that can land there when it's used as an output path (e.g.
+# the GUI's default), so a later `git add -A` can't accidentally commit it.
+sample_cache/*.csv
+sample_cache/manifest*
