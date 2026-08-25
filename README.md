@@ -1,4 +1,4 @@
-<img src="assets/chartstruck_logo_mark.png" alt="Chartstruck" width="240">
+<img src="assets/chartstruck_logo_mark.png" alt="Chartstruck" width="240" style="text-align: center;">
 
 # Data Cache CSV Exporter for Chartstruck
 
